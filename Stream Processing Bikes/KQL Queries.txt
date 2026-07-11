@@ -1,0 +1,141 @@
+//***********************************************************************************************************
+// Here are two articles to help you get started with KQL:
+// KQL reference guide - https://aka.ms/KQLguide
+// SQL - KQL conversions - https://aka.ms/sqlcheatsheet
+//***********************************************************************************************************
+
+// Use "take" to view a sample number of records in the table and check the data.
+Bike_Table
+| take 100
+
+//===========================================================================
+
+// See how many records are in the table.
+Bikestream
+| count
+
+//===========================================================================
+
+// See how many records are in the table.
+Bike_Table
+| count
+
+//===========================================================================
+
+// This query returns the number of ingestions per hour in the given table.
+Bike_Table
+| summarize IngestionCount = count() by bin(ingestion_time(), 1h)
+
+//===========================================================================
+
+Bikestream
+| where Neighbourhood  == "Chelsea"
+| project EnqueuedTime,No_Bikes
+| render  timechart 
+
+//===========================================================================
+
+Bike_Table
+| summarize arg_max(current_time, No_Bikes) by BikepointID
+| sort by BikepointID
+| render columnchart with (ycolumns=No_Bikes, xcolumn= BikepointID)
+
+//===========================================================================
+
+Bike_Table
+| where Neighbourhood == "Chelsea"
+
+//===========================================================================
+
+Bike_Table
+| summarize arg_max(current_time,No_Bikes,No_Empty_Docks,Neighbourhood,lat=todouble(Latitude),lon= todouble(Longitude)) by BikepointID
+
+//===========================================================================
+
+Bike_Table
+| summarize TotalBikes = sum(No_Bikes), TotalEmptyDocks = sum(No_Empty_Docks) by Neighbourhood
+| order by TotalBikes desc
+
+//===========================================================================
+
+Bikestream
+| extend TotalCapacity = No_Bikes + No_Empty_Docks
+| extend OccupancyRate = round((todouble(No_Bikes) / todouble(TotalCapacity)) * 100, 1)
+| project BikepointID, Street, Neighbourhood, OccupancyRate
+| order by OccupancyRate desc
+
+//===========================================================================
+
+Bikestream
+| summarize AvgBikes = avg(No_Bikes) by Neighbourhood, bin(EnqueuedTime, 5m)
+| order by EnqueuedTime asc
+
+//===========================================================================
+
+Bikestream
+| project BikepointID, Street, Latitude, Longitude, No_Bikes, No_Empty_Docks
+| extend popup = strcat(Street, " | Bikes: ", No_Bikes)
+
+//===========================================================================
+
+Bikestream
+| summarize TotalBikes = sum(No_Bikes), TotalDocks = sum(No_Empty_Docks) by bin(EnqueuedTime, 5m)
+| order by EnqueuedTime asc
+
+//===========================================================================
+
+Bikestream
+| extend TotalCapacity = No_Bikes + No_Empty_Docks
+| extend OccupancyPct = round((todouble(No_Bikes) / todouble(TotalCapacity)) * 100, 1)
+| top 10 by OccupancyPct desc
+| project Street, Neighbourhood, No_Bikes, TotalCapacity, OccupancyPct
+
+//===========================================================================
+
+Bikestream
+| summarize TotalBikes = sum(No_Bikes) by bin(EnqueuedTime, 5m)
+| order by EnqueuedTime asc
+| render timechart with (title="total bikes over time")
+
+//===========================================================================
+
+Bike_Table
+| summarize TotalBikes = sum(No_Bikes) by bin(current_time, 5m)
+| order by current_time asc
+| render timechart with (title="total bikes over time")
+
+//===========================================================================
+
+Bikestream
+| summarize 
+    TotalBikes = sum(No_Bikes), 
+    TotalEmptyDocks = sum(No_Empty_Docks) by Neighbourhood
+| extend TotalCapacity = TotalBikes + TotalEmptyDocks
+| extend OccupancyPct = round((todouble(TotalBikes) / todouble(TotalCapacity)) * 100, 1)
+| order by OccupancyPct desc
+| render columnchart with (title="Occupancy Rate per Neighbourhood")
+
+//===========================================================================
+
+Bikestream
+| where No_Bikes <= 2
+| summarize 
+    LatestTime = max(EnqueuedTime),
+    No_Bikes = max(No_Bikes),
+    No_Empty_Docks = max(No_Empty_Docks) by BikepointID, Street, Neighbourhood
+| extend Status = case(
+    No_Bikes == 0, "🔴 Empty",
+    No_Bikes <= 2, "🟡 Needs Attention",
+    "🟢 OK")
+| order by No_Bikes asc
+| project Street, Neighbourhood, No_Bikes, No_Empty_Docks, Status, LatestTime
+
+//===========================================================================
+
+Bikestream
+| where Neighbourhood in ("Chelsea", "Bankside", "Victoria", "Olympia")
+| summarize TotalBikes = sum(No_Bikes) by Neighbourhood
+| order by TotalBikes desc
+| render piechart with (title="Bikes Distribution per Neighbourhood")
+
+//===========================================================================
